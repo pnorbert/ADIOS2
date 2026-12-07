@@ -147,25 +147,13 @@ Remote access
 
 Campaign replicas can be accessed through SSH, HTTPS, S3, XRootD, or Globus when the
 corresponding access method is configured in
-``~/.config/hpc-campaign/hosts.yaml``. HTTPS and S3 use direct byte-range
-requests and do not require the campaign connector. They support BP, HDF5,
-image, and text objects, including members of indexed TAR objects. See the
-:doc:`../engines/campaign` engine documentation for HTTPS and S3 configuration.
-
-For an authenticated Globus replica, prepare the user's collection token
-with hpc-campaign before opening the archive.
-
-.. code-block:: console
-
-    $ hpc_campaign globus login COLLECTION_UUID
-    $ bpls campaign.aca
-
-The login command uses the registered hpc-campaign native app by default.
-ADIOS2 resolves the collection UUID through the HTTPS entry in
-``~/.config/hpc-campaign/hosts.yaml`` and reads the user's access token from
-the private credential directory. Both programs honor
-``ADIOS2_GLOBUS_RUNTIME_DIR`` when set. The Globus transport needs a Unix
-build with libcurl and a collection that supports HTTPS byte-range reads.
+``~/.config/hpc-campaign/hosts.yaml``. ADIOS2 supports reading BP, HDF5,
+image, and text objects, including members of indexed TAR objects.
+HTTPS, S3 and Globus use direct byte-range
+requests and do not require the campaign connector but Globus needs access tokens
+for private collections. See
+`hosts.yaml <https://hpc-campaign.readthedocs.io/en/latest/installation.html#config-hpc-campaign-hosts-yaml>`_
+for HTTPS and S3 configuration.
 
 The following example uses SSH port forwarding and runs a remote server to
 read data on the remote host. ``adios2_remote_server`` is included in the
@@ -278,3 +266,52 @@ the passcode to login to OLCF, and logs on screen activity similar to this:
     Got the forward server
     Starting.
     Connected!  Tunnel open ('127.0.0.1', 50492) -> ('160.91.195.184', 22) -> ('dtn.olcf.ornl.gov', 58547)
+
+.. rubric:: Globus campaign replicas
+
+A Globus replica records a collection UUID and a path on that collection.
+You can add a replica with hpc-campaign using its known UUID and path and
+metadata from a local copy. That archive operation needs no Globus login.
+See the `Globus campaign workflow
+<https://hpc-campaign.readthedocs.io/en/latest/usage_api.html#globus-campaign-workflow>`_
+for the full ORNL Constellation authoring example.
+
+For a public dataset, configure the collection's HTTPS origin in
+``~/.config/hpc-campaign/hosts.yaml``. This example sets up the public ORNL
+Constellation collection and lists the campaign made in the authoring
+example:
+
+.. code-block:: console
+
+    $ hpc_campaign globus login 57618e0a-2c99-45ff-9694-24141b92fa17 \
+        --anonymous --endpoint https://g-e320e6.63720f.75bc.data.globus.org
+    $ bpls constellation.aca
+
+If the entry is already in ``hosts.yaml``, run ``bpls`` directly. Reading a
+public object needs no browser authorization or token.
+
+For a protected dataset, first run ``hpc_campaign globus login`` with the
+collection UUID from the archive. Sign in with the identity that can read
+that path. The discovery flow asks for Transfer API authorization and then
+for a collection token.
+
+.. code-block:: console
+
+    $ hpc_campaign globus login PRIVATE_COLLECTION_UUID
+    $ bpls private.aca
+
+When you know the private collection's HTTPS origin and it offers both
+``https`` and ``data_access`` scopes, use one browser authorization instead:
+
+.. code-block:: console
+
+    $ hpc_campaign globus login PRIVATE_COLLECTION_UUID --endpoint https://private-collection.example.org
+    $ bpls private.aca
+
+For a collection requiring only ``https``, use the discovery flow above.
+ADIOS2 uses the HTTPS endpoint from ``hosts.yaml`` and the saved collection
+token for protected reads. ``bpls`` opens no browser. Run the login command
+again when the token expires. Both programs honor
+``ADIOS2_GLOBUS_RUNTIME_DIR`` for the owner-only credential directory.
+The Globus transport needs a Unix build with libcurl and a collection that
+supports HTTPS byte ranges.
