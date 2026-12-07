@@ -860,7 +860,22 @@ CampaignIndexReader::DatasetEngine &CampaignIndexReader::OpenDataset(const Entry
             if (ds.format == FileFormat::ADIOS && metadata.empty())
                 openPath = cacheDir.string();
             io.SetParameter("UUID", ds.uuid);
-            if (host.defaultProtocol == "https" || host.defaultProtocol == "s3")
+            if (host.defaultProtocol == "globus")
+            {
+                if (!tar.empty())
+                    throw std::invalid_argument(
+                        "Globus campaign access requires individual files or BP5 directories");
+                io.AddTransport("File", PrepareGlobusTransport(m_Comm, host.hostname, path,
+                                                               ds.format == FileFormat::ADIOS));
+                if (ds.format == FileFormat::HDF5)
+                    io.SetParameter("RemoteObjectPath", path);
+                else
+                {
+                    io.SetEngine("BP5");
+                    openPath = path;
+                }
+            }
+            else if (host.defaultProtocol == "https" || host.defaultProtocol == "s3")
             {
                 const HostConfig *config = nullptr;
                 auto options = ADIOS::GetHostOptions().find(host.hostname);

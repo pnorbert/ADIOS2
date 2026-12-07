@@ -638,6 +638,35 @@ std::string CampaignReader::SaveRemoteMD(size_t dsIdx, size_t repIdx, adios2::co
                 }
             }
         }
+        else if (m_CampaignData.hosts[rep.hostIdx].defaultProtocol == "globus")
+        {
+            if (timeseries || !taropt.empty())
+                throw std::invalid_argument(
+                    "Globus campaign access requires individual files or BP5 directories");
+            const auto &collection = m_CampaignData.hosts[rep.hostIdx].hostname;
+            const auto params = PrepareGlobusTransport(m_Comm, collection, remotePath,
+                                                       ds.format == FileFormat::ADIOS);
+            if (cvii)
+            {
+                cvii->params = params;
+                cvii->path = remotePath;
+            }
+            else if (ds.format == FileFormat::HDF5 || ds.format == FileFormat::ADIOS)
+            {
+                io.AddTransport("File", params);
+                io.SetParameter("UUID", ds.uuid);
+                if (ds.format == FileFormat::HDF5)
+                {
+                    io.SetParameter("RemoteObjectPath", remotePath);
+                    io.SetEngine("HDF5");
+                }
+                else
+                {
+                    io.SetEngine("BP5");
+                    newLocalPath = remotePath;
+                }
+            }
+        }
         else if (m_CampaignData.hosts[rep.hostIdx].defaultProtocol == "https")
         {
             const CampaignHost &campaignHost = m_CampaignData.hosts[rep.hostIdx];

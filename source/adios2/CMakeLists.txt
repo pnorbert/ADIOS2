@@ -291,6 +291,9 @@ endif()
 if(ADIOS2_HAVE_CURL)
   # libcurl HTTP-lane backend
   target_sources(adios2_core PRIVATE toolkit/remote/LibcurlBackend.cpp)
+  if(UNIX)
+    target_sources(adios2_core PRIVATE toolkit/transport/file/FileGlobus.cpp)
+  endif()
   target_link_libraries(adios2_core PRIVATE CURL::libcurl)
 endif()
 

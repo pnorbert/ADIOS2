@@ -7,6 +7,7 @@
 #include "CampaignData.h"
 #include "adios2/helper/adiosLog.h"
 #include "adios2/helper/adiosType.h"
+#include "adios2/toolkit/transport/OpenFile.h"
 
 #include "adios2/helper/adiosString.h"
 #include <memory>
@@ -35,6 +36,20 @@ namespace core
 {
 namespace engine
 {
+
+Params PrepareGlobusTransport(const helper::Comm &comm, const std::string &collection,
+                              const std::string &path, bool bp5)
+{
+    Params params{{"library", "globus"}, {"collection_uuid", collection}};
+    const auto probePath = bp5 ? path + "/md.idx" : path;
+    auto probe = transport::OpenFile(comm, probePath, Mode::Read, params, false);
+    if (probe->GetSize() != 0)
+    {
+        char byte;
+        probe->Read(&byte, 1, 0);
+    }
+    return params;
+}
 
 // Own statements even if metadata conversion throws. SQLite is opened
 // read-only and held only while loading the index.
@@ -1096,6 +1111,16 @@ std::vector<size_t> CampaignData::FindRemoteReplicas(const size_t datasetIdx,
         {
             auto repIdx = it.first;
             replicas.push_back(repIdx);
+        }
+    }
+    // Globus collections resolve via their UUID rather than a configured host alias.
+    for (auto &it : datasets[datasetIdx].replicas)
+    {
+        const auto &rep = it.second;
+        if (!rep.deleted && directory[rep.dirIdx].archive &&
+            hosts[rep.hostIdx].defaultProtocol == "globus")
+        {
+            replicas.push_back(it.first);
         }
     }
     // unknown, non-archive hosts

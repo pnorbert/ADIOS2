@@ -41,6 +41,9 @@
 #ifdef ADIOS2_HAVE_OPENSSL
 #include "adios2/toolkit/transport/file/FileHTTPS.h"
 #endif
+#if defined(ADIOS2_HAVE_CURL) && !defined(_WIN32)
+#include "adios2/toolkit/transport/file/FileGlobus.h"
+#endif
 #include "adios2/toolkit/transport/file/FileStdio.h"
 #include "adios2/toolkit/transport/null/NullTransport.h"
 
@@ -165,6 +168,19 @@ std::shared_ptr<Transport> OpenFileImpl(helper::Comm const &comm, const std::str
             }
         }
 #endif
+        else if (library == "globus")
+        {
+#if defined(ADIOS2_HAVE_CURL) && !defined(_WIN32)
+            transport = std::make_shared<transport::FileGlobus>(comm);
+            if (lf_GetBuffered("false"))
+            {
+                throw std::invalid_argument("Globus transport does not support buffered I/O");
+            }
+#else
+            throw std::invalid_argument(
+                "Globus HTTPS transport requires a Unix build with libcurl");
+#endif
+        }
         else if (library == "null")
         {
             transport = std::make_shared<transport::NullTransport>(comm);
@@ -221,7 +237,7 @@ std::shared_ptr<Transport> OpenFileImpl(helper::Comm const &comm, const std::str
     // BODY OF FUNCTION starts here
     std::shared_ptr<Transport> transport;
     const std::string library = helper::LowerCase(lf_GetLibrary(DefaultFileLibrary, parameters));
-    if (getenv("DoFileRemote") && (openMode == Mode::Read))
+    if (getenv("DoFileRemote") && (openMode == Mode::Read) && library != "globus")
         lf_SetFileTransport("remote", transport);
     else
         lf_SetFileTransport(library, transport);

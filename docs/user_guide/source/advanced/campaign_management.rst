@@ -145,12 +145,27 @@ Assuming we are in
 Remote access
 =============
 
-Campaign replicas can be accessed through SSH, HTTPS, S3, or XRootD when the
+Campaign replicas can be accessed through SSH, HTTPS, S3, XRootD, or Globus when the
 corresponding access method is configured in
 ``~/.config/hpc-campaign/hosts.yaml``. HTTPS and S3 use direct byte-range
 requests and do not require the campaign connector. They support BP, HDF5,
 image, and text objects, including members of indexed TAR objects. See the
 :doc:`../engines/campaign` engine documentation for HTTPS and S3 configuration.
+
+For an authenticated Globus replica, prepare the user's collection token
+with hpc-campaign before opening the archive.
+
+.. code-block:: console
+
+    $ hpc_campaign globus login COLLECTION_UUID
+    $ bpls campaign.aca
+
+The login command uses the registered hpc-campaign native app by default.
+ADIOS2 resolves the collection UUID through the HTTPS entry in
+``~/.config/hpc-campaign/hosts.yaml`` and reads the user's access token from
+the private credential directory. Both programs honor
+``ADIOS2_GLOBUS_RUNTIME_DIR`` when set. The Globus transport needs a Unix
+build with libcurl and a collection that supports HTTPS byte-range reads.
 
 The following example uses SSH port forwarding and runs a remote server to
 read data on the remote host. ``adios2_remote_server`` is included in the
